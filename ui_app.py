@@ -51,7 +51,7 @@ class DispatchApp:
         }
         self.map_image = None
         self.rainfall_text = tk.StringVar(value="65.0")
-        self.status_text = tk.StringVar(value="Ready")
+        self.status_text = tk.StringVar(value=f"Ready | AI engine: {predictor.engine_name()}")
 
         root.title("SailabRoute Flood Dispatch")
         root.geometry("1120x780")
@@ -384,7 +384,7 @@ def main():
     try:
         graph = Graph()
         graph.load_from_csv(str(NODES_CSV), str(EDGES_CSV))
-        predictor = FloodPredictor(str(HISTORY_CSV), prefer_sklearn=True)
+        predictor = FloodPredictor(str(HISTORY_CSV))
     except (OSError, ValueError, KeyError) as error:
         root.withdraw()
         messagebox.showerror("SailabRoute startup error", str(error), parent=root)

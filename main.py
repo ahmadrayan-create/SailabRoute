@@ -8,7 +8,7 @@ from src.algorithms import (
     dijkstra_rescue_route,
 )
 from src.benchmark import print_benchmark_table, run_benchmark
-from src.flood_ai import FloodPredictor, update_graph_for_rainfall
+from src.flood_ai import FloodPredictor, compare_with_sklearn, update_graph_for_rainfall
 from src.graph import Graph
 from src.visualizer import save_multan_flood_map, save_runtime_comparison
 
@@ -19,7 +19,7 @@ HISTORY_CSV = os.path.join(BASE_DIR, "data", "monsoon_history.csv")
 
 
 def print_banner(predictor):
-    engine = "scikit-learn LogisticRegression" if predictor.using_sklearn else "Pure-Python Sigmoid Fallback"
+    engine = predictor.engine_name()
     print("=" * 78)
     print("   ____        _ _       _     ____             _       ")
     print("  / ___|  __ _(_) | __ _| |__ |  _ \\ ___  _   _| |_ ___ ")
@@ -180,10 +180,39 @@ def handle_benchmark_and_plots(graph, predictor):
     print(f"  Exported Chart : {chart_file}")
 
 
+def handle_ai_validation(graph, predictor):
+    """Cross-checks the closed-form flood model against a trained sklearn model."""
+    raw = input("  Validate AI model at which rainfall in mm (default 65): ").strip()
+    try:
+        rainfall = float(raw) if raw else 65.0
+    except ValueError:
+        print("  Invalid number. Using 65 mm.")
+        rainfall = 65.0
+
+    rows, percent, trained_ok = compare_with_sklearn(graph, rainfall, predictor)
+    if not trained_ok:
+        print("\n  scikit-learn is not installed, so only the closed-form engine is available.")
+        print("  This is exactly why the blueprint sigmoid is the default: the demo never crashes.")
+        return
+
+    print("\n" + "=" * 78)
+    print(f"  AI MODEL VALIDATION @ {rainfall:.1f} mm — Closed-Form Sigmoid vs Trained LogisticRegression")
+    print("=" * 78)
+    print(f"  {'Road':<30} | {'p (formula)':>11} | {'p (trained)':>11} | {'Same call':>9}")
+    print("  " + "-" * 72)
+    for road_name, p_c, p_s, _d_c, _d_s, same in rows[:10]:
+        print(f"  {road_name[:30]:<30} | {p_c:>11.3f} | {p_s:>11.3f} | {('YES' if same else 'NO'):>9}")
+    if len(rows) > 10:
+        print(f"  ... and {len(rows) - 10} more roads.")
+    print("  " + "-" * 72)
+    print(f"  Blocked/open decisions matching across all {len(rows)} roads: {percent:.1f}%")
+    print("=" * 78)
+
+
 def main():
     graph = Graph()
     graph.load_from_csv(NODES_CSV, EDGES_CSV)
-    predictor = FloodPredictor(HISTORY_CSV, prefer_sklearn=True)
+    predictor = FloodPredictor(HISTORY_CSV)
     print_banner(predictor)
 
     while True:
@@ -191,9 +220,10 @@ def main():
         print("    1. Run Preset Scenarios (10 mm / 65 mm / 120 mm)")
         print("    2. Custom Rainfall & Route Query")
         print("    3. Run Complexity Benchmark & Export Plots")
-        print("    4. Exit")
+        print("    4. Validate AI Flood Model (Formula vs Trained)")
+        print("    5. Exit")
 
-        choice = input("\n  Select option (1-4): ").strip()
+        choice = input("\n  Select option (1-5): ").strip()
 
         if choice == "1":
             for rain in (10.0, 65.0, 120.0):
@@ -203,10 +233,12 @@ def main():
         elif choice == "3":
             handle_benchmark_and_plots(graph, predictor)
         elif choice == "4":
+            handle_ai_validation(graph, predictor)
+        elif choice == "5":
             print("\n  Exiting SailabRoute Dispatch Console. Stay safe, Multan!\n")
             break
         else:
-            print("  Invalid choice. Please enter 1, 2, 3, or 4.")
+            print("  Invalid choice. Please enter 1, 2, 3, 4, or 5.")
 
 
 if __name__ == "__main__":
